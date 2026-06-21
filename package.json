@@ -1,0 +1,14 @@
+{
+  "name": "dynasty-draft-war-room",
+  "version": "1.0.0",
+  "description": "Real-time, creator-weighted dynasty Superflex draft board that syncs live with a Sleeper draft.",
+  "scripts": {
+    "build": "node src/build.js"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "esbuild": "^0.21.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  }
+}
