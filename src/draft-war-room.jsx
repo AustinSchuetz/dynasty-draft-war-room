@@ -695,6 +695,22 @@ const CSS = `
 .wr-edit .eb.reset:hover{border-color:var(--clock);color:var(--clock)}
 .wr-edit .wr-rkin{width:52px;background:#0c0f15;border:1px solid var(--line);border-radius:6px;color:var(--txt);font-size:12px;padding:4px 6px;text-align:center}
 .wr-edit .wr-rkin:focus{outline:none;border-color:var(--live)}
+.wr-edits{border:1px solid var(--line);border-radius:11px;background:var(--panel2);margin-bottom:12px;overflow:hidden}
+.wr-edits-h{display:flex;align-items:center;gap:9px;padding:9px 13px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#1a1f29,#141821)}
+.wr-edits-h .t{font-family:'Oswald';text-transform:uppercase;letter-spacing:.07em;font-size:13px;font-weight:600;color:var(--txt)}
+.wr-edits-h .ct{font-family:'JetBrains Mono';font-size:11px;color:var(--live);background:rgba(35,230,168,.12);border:1px solid rgba(35,230,168,.3);border-radius:20px;padding:1px 9px}
+.wr-edits-h .wr-editbtn{margin-left:auto;padding:5px 11px}
+.wr-edits-empty{padding:13px;color:var(--muted);font-size:12.5px;line-height:1.5}
+.wr-edits-empty b{color:var(--txt)}
+.wr-edits-list{max-height:210px;overflow:auto}
+.wr-edits-row{display:flex;align-items:center;gap:10px;padding:7px 13px;border-bottom:1px solid #1b2029}
+.wr-edits-row:last-child{border-bottom:none}
+.wr-edits-row .nm{font-weight:600;font-size:13px}
+.wr-edits-row .tm{color:var(--muted);font-size:11px}
+.wr-edits-row .mv{margin-left:auto;font-size:12px;color:var(--txt)}
+.wr-edits-row .mv i{color:var(--live);font-style:normal;padding:0 3px}
+.wr-edits-row .eb.reset{width:24px;height:24px;display:flex;align-items:center;justify-content:center;background:var(--panel);border:1px solid rgba(255,176,32,.35);border-radius:6px;color:var(--clock);font-size:11px;cursor:pointer;padding:0;flex:none}
+.wr-tabct{font-family:'JetBrains Mono';font-size:10px;opacity:.8;margin-left:5px}
 `;
 
 /* ----------------------------- component ----------------------------- */
@@ -1108,9 +1124,10 @@ export default function DraftWarRoom() {
   }
 
   /* render full rankings reference (overall table or separated by position) */
-  function renderRankings() {
+  function renderRankings(list, allowEdit) {
+    const editing = allowEdit && editRanks;
     const q = query.trim().toLowerCase();
-    const rows = RANKINGS.filter((p) => !q || p.name.toLowerCase().includes(q) || p.team.toLowerCase().includes(q));
+    const rows = list.filter((p) => !q || p.name.toLowerCase().includes(q) || p.team.toLowerCase().includes(q));
     const starBtn = (p, sz) => (
       <button className={`wr-starbtn${favorites.includes(p.key) ? " on" : ""}`}
         onClick={() => toggleFav(p.key)} title="Highlight this player" aria-label="highlight">
@@ -1153,11 +1170,11 @@ export default function DraftWarRoom() {
     }
 
     return (
-      <div className={`wr-rtable${density === "compact" ? " compact" : ""}${editRanks ? " editing" : ""}`}>
+      <div className={`wr-rtable${density === "compact" ? " compact" : ""}${editing ? " editing" : ""}`}>
         <div className="wr-rhead">
           <span className="c-rk">#</span><span className="c-st" /><span className="c-pos">Pos</span>
           <span className="c-nm">Player</span><span className="c-tm">Tm</span><span className="c-ag">Age</span>
-          <span className="c-ti">Tier</span><span className="c-no">{editRanks ? "Set rank · move · reset" : "Note"}</span>
+          <span className="c-ti">Tier</span><span className="c-no">{editing ? "Set rank · move · reset" : "Note"}</span>
         </div>
         <div className="wr-rbody">
           {rows.map((p) => {
@@ -1172,7 +1189,7 @@ export default function DraftWarRoom() {
                 <span className="c-tm wr-mono">{p.team}</span>
                 <span className="c-ag wr-mono">{p.age}</span>
                 <span className="c-ti wr-mono">T{p.tier}</span>
-                {editRanks ? (
+                {editing ? (
                   <span className="c-no wr-edit">
                     <button className="eb" title="Move up" onClick={() => moveRank(p, -1)}>▲</button>
                     <button className="eb" title="Move down" onClick={() => moveRank(p, 1)}>▼</button>
@@ -1189,6 +1206,39 @@ export default function DraftWarRoom() {
             );
           })}
         </div>
+      </div>
+    );
+  }
+
+  // "Your edits" — only the players you've moved off the default board, shown as default → custom.
+  function renderEditsPanel() {
+    const edits = RANKINGS.filter((p) => p.edited).sort((a, b) => a.rank - b.rank);
+    return (
+      <div className="wr-edits">
+        <div className="wr-edits-h">
+          <span className="t">Your edits</span>
+          <span className="ct">{edits.length}</span>
+          {edits.length > 0 && (
+            <button className="wr-editbtn reset" onClick={resetAllRanks} title="Remove all your custom ranks">Reset all</button>
+          )}
+        </div>
+        {edits.length === 0 ? (
+          <div className="wr-edits-empty">
+            No custom ranks yet. Turn on <b>Edit ranks</b> and use ▲▼ or type a number on any row — your changes collect here, while <b>Default Ranks</b> stays untouched.
+          </div>
+        ) : (
+          <div className="wr-edits-list">
+            {edits.map((p) => (
+              <div className="wr-edits-row" key={p.key}>
+                <span className="c-pos"><span className="wr-posb" style={{ background: posColor(p.pos) }}>{p.pos}{p.posRank}</span></span>
+                <span className="nm">{p.name}</span>
+                <span className="tm wr-mono">{p.team}</span>
+                <span className="mv wr-mono">#{p.defRank} <i>→</i> #{p.rank}</span>
+                <button className="eb reset" title="Reset to default" onClick={() => resetRank(p)}>↺</button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     );
   }
@@ -1329,16 +1379,19 @@ export default function DraftWarRoom() {
             <div className="wr-viewbar">
               <div className="wr-viewtabs">
                 <button className={view === "board" ? "active" : ""} onClick={() => setView("board")}>Draft Board</button>
-                <button className={view === "rankings" ? "active" : ""} onClick={() => setView("rankings")}>Rankings</button>
+                <button className={view === "rankings" ? "active" : ""} onClick={() => setView("rankings")}>Default Ranks</button>
+                <button className={view === "myboard" ? "active" : ""} onClick={() => setView("myboard")}>
+                  My Board{overrideCount > 0 ? <span className="wr-tabct">{overrideCount}</span> : null}
+                </button>
               </div>
               <div className="wr-viewtools">
-                {view === "rankings" && (
+                {(view === "rankings" || view === "myboard") && (
                   <div className="wr-seg">
                     <button className={rankMode === "overall" ? "active" : ""} onClick={() => setRankMode("overall")}>Overall</button>
                     <button className={rankMode === "position" ? "active" : ""} onClick={() => setRankMode("position")}>By position</button>
                   </div>
                 )}
-                {view === "rankings" && rankMode === "overall" && (
+                {view === "myboard" && rankMode === "overall" && (
                   <>
                     <button className={`wr-editbtn${editRanks ? " on" : ""}`} onClick={() => setEditRanks((e) => !e)}>
                       {editRanks ? "Done editing" : "Edit ranks"}
@@ -1357,20 +1410,23 @@ export default function DraftWarRoom() {
               </div>
             </div>
 
-            {view === "rankings" ? (
+            {(view === "rankings" || view === "myboard") ? (
               <div className="wr-card wr-soft" style={{ marginTop: 14 }}>
+                {view === "myboard" && renderEditsPanel()}
                 <div className="wr-bpa-head">
                   <div className="wr-search">
                     <Search size={14} />
                     <input placeholder="Search player" value={query} onChange={(e) => setQuery(e.target.value)} />
                   </div>
                   <span className="wr-rcount">
-                    {rankMode === "position" ? "by position · " : ""}{RANKINGS.length} ranked
-                    {overrideCount > 0 ? ` · ${overrideCount} custom` : ""}
-                    {editRanks ? " · ▲▼ or type a # to re-rank" : " · ★ to highlight"}
+                    {view === "myboard" ? "my board · " : "default · "}
+                    {rankMode === "position" ? "by position · " : ""}
+                    {(view === "myboard" ? RANKINGS.length : BASE_RANKINGS.length)} ranked
+                    {view === "myboard" && overrideCount > 0 ? ` · ${overrideCount} custom` : ""}
+                    {view === "myboard" && editRanks ? " · ▲▼ or type a # to re-rank" : " · ★ to highlight"}
                   </span>
                 </div>
-                {renderRankings()}
+                {renderRankings(view === "myboard" ? RANKINGS : BASE_RANKINGS, view === "myboard")}
               </div>
             ) : (
               <div className="wr-grid" style={{ marginTop: 14 }}>
